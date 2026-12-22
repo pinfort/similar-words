@@ -1,0 +1,227 @@
+/* 部品の見た目は dads/ のデジタル庁デザインシステムに従う。
+   ここには、このアプリの配置と、部品にない地図・スコアの棒だけを書く。 */
+:root {
+  --font-family-sans: "Noto Sans JP Variable", "Noto Sans JP", sans-serif;
+}
+
+body {
+  margin: 0;
+  background: var(--color-neutral-white);
+  color: var(--color-neutral-solid-gray-800);
+  font-size: 1rem;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+}
+
+.page {
+  box-sizing: border-box;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+p {
+  margin: 0;
+}
+
+.lead {
+  margin: 0.5rem 0 1.5rem;
+}
+
+form {
+  max-width: 44rem;
+}
+
+.input-error {
+  color: var(--color-semantic-error-1);
+}
+
+.input-error:not(:empty) {
+  margin-top: 0.5rem;
+}
+
+#query[aria-invalid="true"] {
+  border-color: var(--color-semantic-error-1);
+}
+
+.status {
+  min-height: 1.7em;
+  margin: 1.5rem 0 0.5rem;
+  color: var(--color-neutral-solid-gray-900);
+  font-weight: bold;
+}
+
+#notice {
+  max-width: 44rem;
+}
+
+.dads-notification-banner__body {
+  grid-column: 1 / -1;
+}
+
+.split,
+#tokens,
+#tokens li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.split {
+  column-gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+#tokens {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dads-chip-label.unused[data-style] {
+  border-style: dashed;
+}
+
+.unused-note {
+  font-size: 0.875rem;
+}
+
+.views {
+  display: grid;
+  gap: 2.5rem;
+}
+
+section > .dads-heading {
+  margin-bottom: 1rem;
+}
+
+.dads-table {
+  align-items: stretch;
+}
+
+.dads-table__table {
+  width: 100%;
+}
+
+.dads-table__table th {
+  white-space: nowrap;
+}
+
+.rank {
+  width: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dads-table__table .rank {
+  text-align: right;
+}
+
+.word {
+  overflow-wrap: anywhere;
+}
+
+.score {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 3rem;
+  height: 0.5rem;
+  background: linear-gradient(var(--color-key-900), var(--color-key-900)) no-repeat 0 / calc(var(--score) * 100%)
+    var(--color-key-100);
+}
+
+tr.active {
+  background-color: var(--color-key-50);
+}
+
+#canvas {
+  display: block;
+  width: 100%;
+  user-select: none;
+}
+
+#canvas text {
+  font-size: 14px;
+  letter-spacing: 0;
+  paint-order: stroke;
+  stroke: var(--color-neutral-white);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.ring {
+  fill: none;
+  stroke: var(--color-neutral-solid-gray-200);
+}
+
+.ring-label {
+  fill: var(--color-neutral-solid-gray-600);
+}
+
+#canvas .center {
+  fill: var(--color-key-1000);
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.node {
+  cursor: pointer;
+}
+
+.node text {
+  fill: var(--color-neutral-solid-gray-900);
+}
+
+.node circle {
+  fill: var(--color-key-900);
+}
+
+.node line {
+  stroke: var(--color-neutral-solid-gray-500);
+}
+
+.node.active text {
+  fill: var(--color-key-900);
+  text-decoration: underline;
+}
+
+.node.active circle {
+  stroke: var(--color-key-900);
+  stroke-width: 4px;
+}
+
+@media (forced-colors: active) {
+  .bar {
+    border: 1px solid CanvasText;
+    background: linear-gradient(CanvasText, CanvasText) no-repeat 0 / calc(var(--score) * 100%);
+    forced-color-adjust: none;
+  }
+}
+
+@media (min-width: 48rem) {
+  .page {
+    padding: 3rem 2rem 6rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .views {
+    grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+    gap: 3rem;
+  }
+
+  .map {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+  }
+}
