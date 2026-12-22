@@ -4,26 +4,27 @@
 
 スコアは、公開モデル [sarashina2.2-0.5b](https://huggingface.co/sbintuitions/sarashina2.2-0.5b)(MITライセンス)のトークン埋め込みから計算します。モデル本体の推論は行わないので、GPUは不要です。
 
-## 必要なもの
+検索の計算はすべてブラウザの中で行います。サーバーのプログラムは不要で、[GitHub Pages](https://pinfort.github.io/similar-words/) のような静的な置き場所で動きます。検索した言葉は、戻るボタンや共有で使えるようにアドレス(`?q=りんご`)に入ります。そのため、検索結果のアドレスを開いたり再読み込みしたりすると、置き場所のサーバーに言葉が伝わります。
 
-- [uv](https://docs.astral.sh/uv/)(Python 3.11以上を使います)
-- Node.js 22以上
+## 手元で動かす
 
-## 起動のしかた
-
-このフォルダで、順に実行します。
+[uv](https://docs.astral.sh/uv/)(Python 3.11以上を使います)とNode.js 22以上が必要です。このフォルダで、順に実行します。
 
 ```sh
-uv sync
 uv run similar-words-prepare
 npm --prefix web install
-npm --prefix web run build
-uv run similar-words
+npm --prefix web run dev
 ```
 
-ブラウザで <http://127.0.0.1:8000> を開きます。2回目からは最後の1行だけで起動できます。
+表示されたアドレスをブラウザで開きます。2回目からは最後の1行だけで起動できます。
 
-`similar-words-prepare` は、モデルの重みのうち必要な部分(約262MB)だけをダウンロードし、`data` フォルダに検索用ファイルを作ります。
+`similar-words-prepare` は、モデルの重みのうち必要な部分(約262MB)だけをダウンロードし、`web/public/data` に検索用ファイルを作ります。このフォルダはリポジトリに含めません。
+
+## GitHub Pagesでの公開
+
+`main` に変更が入るたびに、`.github/workflows/pages.yml` がテスト、検索用ファイルの作成、画面のビルド、公開を行います。
+
+最初に一度だけ、リポジトリの Settings → Pages で、Source を「GitHub Actions」にしてください。
 
 ## スコアの計算
 
@@ -54,21 +55,18 @@ uv run similar-words
 
 反対の意味の言葉も、関係する言葉として上位に出ることがあります。
 
-## API
+## 検索用ファイル
 
-`GET /api/similar?q=りんご&limit=50`
+元の行列(102,400トークン × 1,280次元)はブラウザで読むには大きいので、ベクトルをランダムに回転してから、1つの数を少ないビット数に丸めています。
 
-`limit` は1から200まで、`q` は100文字までです。
+| ファイル | 中身 | 大きさ | 読む時 |
+| --- | --- | --- | --- |
+| `vocabulary.json` | トークン、言葉、設定 | 2.1MB | 最初の検索 |
+| `numbers.bin` | 元のベクトルの長さと、分割用の点数 | 0.8MB | 最初の検索 |
+| `candidates.bin` | 候補のベクトル(3ビット) | 33.5MB | 最初の検索 |
+| `inputs/N.bin` | 入力用のベクトル(4ビット)を128トークンずつ | 各82KB | 必要な分だけ |
 
-```json
-{
-  "query": "りんご",
-  "tokens": [{ "id": 15620, "text": "りんご", "used": true }],
-  "results": [{ "rank": 1, "word": "リンゴ", "token": "リンゴ", "token_id": 22989, "score": 0.764, "direction": 0.05 }]
-}
-```
-
-`token` は、そのスコアを出した実際のトークンです。`direction` は地図での方向で、真上が0、時計回りに1で一周します。地図に出さない41位以下は `null` です。
+丸める前の計算と404の入力で比べると、上位10件の約94%が同じ言葉で、丸める前の上位10件のほぼすべてが新しい上位20件に入ります。スコアの差は平均0.005です。順位が近い言葉どうしは入れ替わることがあります。
 
 ## デザイン
 
@@ -79,7 +77,14 @@ uv run similar-words
 ## 開発
 
 ```sh
-uv run pytest            # テスト
-uv run similar-words     # API
-npm --prefix web run dev # 画面(別の端末で。APIは8000番に中継)
+uv run pytest             # 検索用ファイルを作る側のテスト
+npm --prefix web test     # 検索の計算のテスト
+npm --prefix web run build
+npm --prefix web run preview # ビルドした画面の確認
 ```
+
+トークナイザ(`web/src/tokenizer.ts`)は、このモデルの設定に合わせてSentencePieceのUnigram方式を書き直したものです。モデルを替えるときは、分割の結果がSentencePieceと一致するかを確かめてください。
+
+## ライセンス
+
+このリポジトリのコードはMITライセンスです。モデル、画面の部品、書体のライセンス文は、公開する画面にも同梱し、画面の一番下からリンクしています。

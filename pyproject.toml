@@ -1,23 +1,20 @@
 [project]
 name = "similar-words"
 version = "0.1.0"
-description = "入力した言葉に関係する言葉を、公開モデルの埋め込みでスコア順に表示するWebアプリ"
+description = "入力した言葉に関係する言葉を、公開モデルの埋め込みでスコア順に表示するWebアプリの、検索用データを作る"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "fastapi>=0.115",
     "numpy>=2.0",
     "sentencepiece>=0.2",
     "sudachidict-core",
     "sudachipy>=0.7",
-    "uvicorn>=0.30",
 ]
 
 [dependency-groups]
-dev = ["httpx2>=2", "pytest>=8"]
+dev = ["pytest>=8"]
 
 [project.scripts]
-similar-words = "similar_words.api:main"
 similar-words-prepare = "similar_words.prepare:main"
 
 [build-system]

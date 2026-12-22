@@ -28,6 +28,16 @@ p {
   margin: 0.5rem 0 1.5rem;
 }
 
+footer {
+  box-sizing: border-box;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 0 1rem 2rem;
+  color: var(--color-neutral-solid-gray-700);
+  font-size: calc(14 / 16 * 1rem);
+  line-height: 1.7;
+}
+
 form {
   max-width: 44rem;
 }
@@ -49,6 +59,15 @@ form {
   margin: 1.5rem 0 0.5rem;
   color: var(--color-neutral-solid-gray-900);
   font-weight: bold;
+}
+
+#loading {
+  align-items: flex-start;
+  font-variant-numeric: tabular-nums;
+}
+
+#loading[hidden] {
+  display: none;
 }
 
 #notice {
@@ -208,6 +227,10 @@ tr.active {
 @media (min-width: 48rem) {
   .page {
     padding: 3rem 2rem 6rem;
+  }
+
+  footer {
+    padding: 0 2rem 3rem;
   }
 }
 

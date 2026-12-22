@@ -1,4 +1,4 @@
-"""モデルの重みから、検索に使うファイルを作る。
+"""モデルの重みから、ブラウザで検索に使うファイルを作る。
 
 safetensors は先頭に目次があり、必要な行列の位置が分かる。
 そのため約1.6GBの全体ではなく、埋め込み行列(約262MB)だけを取得する。
@@ -8,18 +8,26 @@ import argparse
 import json
 import shutil
 import struct
+import tempfile
 import urllib.request
 from pathlib import Path
 
 import numpy as np
 import sentencepiece as spm
 
-from .labels import Labeler
+from .labels import Labeler, is_noise_input
+from .quantize import quantize, rotate, similarity_scale
 
 MODEL = "sbintuitions/sarashina2.2-0.5b"
 REVISION = "5fb086c49f49824cfc93f09cc4ed5cd5917bef3d"
 TENSOR = "model.embed_tokens.weight"
-DEFAULT_DIR = Path("data")
+DEFAULT_DIR = Path("web/public/data")
+
+# 候補は全部をダウンロードするので小さく、入力は使う分だけ取りに行くので細かくする
+CANDIDATE_BITS = 3
+INPUT_BITS = 4
+# 入力用のベクトルを、何トークンずつ1ファイルに分けるか
+SHARD_SIZE = 128
 
 
 def _url(name: str) -> str:
@@ -79,26 +87,64 @@ def build_labels(pieces: list[str], is_special: list[bool]) -> list[str | None]:
     ]
 
 
-def save_index(out: Path, embedding: np.ndarray, labels: list[str | None]) -> None:
-    """全候補の平均ベクトルを引いて保存する。"""
+def save_index(
+    out: Path,
+    embedding: np.ndarray,
+    pieces: list[str],
+    scores: list[float],
+    special: list[bool],
+    labels: list[str | None],
+) -> None:
+    """ブラウザが読むファイルを書く。読む側は web/src/data.ts。"""
     keep = np.array([label is not None for label in labels])
     centered = embedding - embedding[keep].mean(axis=0)
-    np.save(out / "embedding.npy", centered.astype(np.float16))
-    (out / "labels.json").write_text(json.dumps(labels, ensure_ascii=False), encoding="utf-8")
+    norms = np.linalg.norm(centered, axis=1)
+    rotated = rotate(centered / np.maximum(norms, 1e-9)[:, None])
+
+    candidates = quantize(rotated[keep], CANDIDATE_BITS)
+    inputs = quantize(rotated, INPUT_BITS)
+    candidates.tofile(out / "candidates.bin")
+    shards = out / "inputs"
+    shards.mkdir(exist_ok=True)
+    for start in range(0, len(inputs), SHARD_SIZE):
+        inputs[start : start + SHARD_SIZE].tofile(shards / f"{start // SHARD_SIZE}.bin")
+
+    np.concatenate([norms, np.array(scores)]).astype("<f4").tofile(out / "numbers.bin")
+    vocabulary = {
+        "dimensions": rotated.shape[1],
+        "candidateBits": CANDIDATE_BITS,
+        "inputBits": INPUT_BITS,
+        "shardSize": SHARD_SIZE,
+        "candidateScale": similarity_scale(rotated[keep], candidates, CANDIDATE_BITS),
+        "inputScale": similarity_scale(rotated, inputs, INPUT_BITS),
+        "pieces": pieces,
+        "labels": labels,
+        "special": [i for i, flag in enumerate(special) if flag],
+        "noise": [i for i, piece in enumerate(pieces) if special[i] or is_noise_input(piece)],
+    }
+    (out / "vocabulary.json").write_text(
+        json.dumps(vocabulary, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
+
+
+def download(name: str, path: Path) -> None:
+    with urllib.request.urlopen(_url(name), timeout=60) as response, path.open("wb") as file:
+        shutil.copyfileobj(response, file)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="検索用ファイルを作ります。")
-    parser.add_argument("--out", type=Path, default=DEFAULT_DIR, help="保存先(既定: data)")
+    parser.add_argument("--out", type=Path, default=DEFAULT_DIR, help="保存先(既定: web/public/data)")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
     print(f"モデル: {MODEL}")
-    tokenizer_path = args.out / "tokenizer.model"
-    with urllib.request.urlopen(_url("tokenizer.model"), timeout=60) as response:
-        with tokenizer_path.open("wb") as file:
-            shutil.copyfileobj(response, file)
-    tokenizer = spm.SentencePieceProcessor(model_file=str(tokenizer_path))
+    # 作ったファイルはモデルの一部を含むので、配布できるようライセンスも一緒に置く
+    download("LICENSE", args.out / "LICENSE.txt")
+    with tempfile.TemporaryDirectory() as temporary:
+        path = Path(temporary) / "tokenizer.model"
+        download("tokenizer.model", path)
+        tokenizer = spm.SentencePieceProcessor(model_proto=path.read_bytes())
     size = tokenizer.get_piece_size()
     embedding = download_embedding()
     if len(embedding) < size:
@@ -107,14 +153,13 @@ def main() -> None:
     print("表示する言葉を選んでいます…")
     pieces = [tokenizer.id_to_piece(i) for i in range(size)]
     special = [
-        tokenizer.is_control(i)
-        or tokenizer.is_unknown(i)
-        or tokenizer.is_byte(i)
-        or (pieces[i].startswith("<") and pieces[i].endswith(">"))
+        tokenizer.is_control(i) or tokenizer.is_unknown(i) or tokenizer.is_byte(i)
         for i in range(size)
     ]
     labels = build_labels(pieces, special)
-    save_index(args.out, embedding[:size], labels)
+    scores = [tokenizer.get_score(i) for i in range(size)]
+    print("データを圧縮しています…")
+    save_index(args.out, embedding[:size], pieces, scores, special, labels)
     words = {label for label in labels if label}
     print(f"完了: {size:,} トークンから {len(words):,} 語を候補にしました({args.out})")
 
