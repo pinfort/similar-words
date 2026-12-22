@@ -4,11 +4,14 @@ import "./dads/button.css";
 import "./dads/chip-label.css";
 import "./dads/heading.css";
 import "./dads/notification-banner.css";
+import "./dads/progress-indicator.css";
 import "./dads/search-box.css";
 import "./dads/table.css";
 import "./style.css";
+import { loadSearchData } from "./data";
 import { WordMap } from "./map";
-import type { Match, Response, Token } from "./types";
+import { SearchEngine } from "./search";
+import type { Match, Token } from "./types";
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -22,6 +25,8 @@ const inputError = element("input-error");
 const status = element("status");
 const notice = element("notice");
 const failure = element<HTMLTemplateElement>("failure");
+const loading = element("loading");
+const percentage = element("percentage");
 const output = element("output");
 const tokenList = element("tokens");
 const resultList = element("results");
@@ -31,7 +36,35 @@ const map = new WordMap(element("map"), document.querySelector<SVGSVGElement>("#
   highlight,
 });
 
-let current: AbortController | undefined;
+/** 何回目の検索か。後から始めた検索があれば、前の結果は捨てる */
+let latest = 0;
+let engine: Promise<SearchEngine> | undefined;
+
+/** 検索用データは大きいので、最初に検索するときまで読み込まない。 */
+function getEngine(): Promise<SearchEngine> {
+  if (!engine) {
+    showProgress(0);
+    loading.hidden = false;
+    engine = loadSearchData(`${import.meta.env.BASE_URL}data/`, showProgress).then(
+      (data) => new SearchEngine(data),
+    );
+    engine
+      .catch(() => {
+        engine = undefined; // 次の検索でやり直す
+      })
+      .finally(() => {
+        loading.hidden = true;
+      });
+  }
+  return engine;
+}
+
+function showProgress(ratio: number): void {
+  const percent = Math.floor(ratio * 100);
+  loading.style.setProperty("--value", String(percent));
+  loading.setAttribute("aria-valuenow", String(percent));
+  percentage.textContent = `${percent}%`;
+}
 
 function create(tag: string, className = "", text = ""): HTMLElement {
   const node = document.createElement(tag);
@@ -111,31 +144,29 @@ function showInputError(message: string): void {
 }
 
 async function search(query: string): Promise<void> {
-  current?.abort();
+  const turn = ++latest;
   showInputError("");
   if (!query) {
     clear();
     return;
   }
-  const controller = new AbortController();
-  current = controller;
   notice.replaceChildren();
   status.textContent = "検索しています";
   try {
-    const response = await fetch(`/api/similar${searchUrl(query)}`, { signal: controller.signal });
-    if (!response.ok) throw new Error(String(response.status));
-    const body = (await response.json()) as Response;
-    if (body.results.length === 0) {
+    const result = await (await getEngine()).search(query);
+    if (turn !== latest) return;
+    if (result.results.length === 0) {
       clear("関係する言葉が見つかりませんでした。別の言葉で検索してください。");
       return;
     }
-    tokenList.replaceChildren(...body.tokens.map(tokenItem));
-    resultList.replaceChildren(...body.results.map(resultRow));
-    status.textContent = `「${body.query}」に関係する言葉 ${body.results.length}件`;
+    tokenList.replaceChildren(...result.tokens.map(tokenItem));
+    resultList.replaceChildren(...result.results.map(resultRow));
+    status.textContent = `「${result.query}」に関係する言葉 ${result.results.length}件`;
     output.hidden = false;
-    map.show(body.query, body.results);
-  } catch {
-    if (controller.signal.aborted) return;
+    map.show(result.query, result.results);
+  } catch (error) {
+    console.error(error);
+    if (turn !== latest) return;
     clear();
     notice.replaceChildren(failure.content.cloneNode(true));
   }

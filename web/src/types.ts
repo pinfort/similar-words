@@ -14,7 +14,7 @@ export interface Match {
   direction: number | null;
 }
 
-export interface Response {
+export interface SearchResult {
   query: string;
   tokens: Token[];
   results: Match[];

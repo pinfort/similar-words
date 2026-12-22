@@ -1,0 +1,62 @@
+name: GitHub Pagesに公開
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 公開の途中では止めず、待っている分は最新の1つだけ残す
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: uv run --locked pytest
+      - run: npm ci
+        working-directory: web
+      - run: npm test
+        working-directory: web
+
+      # 作り方が変わらない限り、モデルを取りに行かずに前回の検索用ファイルを使う
+      - uses: actions/cache@v6
+        id: data
+        with:
+          path: web/public/data
+          key: data-${{ hashFiles('src/similar_words/*.py', 'uv.lock') }}
+      - if: steps.data.outputs.cache-hit != 'true'
+        run: uv run --locked similar-words-prepare
+
+      - run: npm run build
+        working-directory: web
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
+      - id: deployment
+        uses: actions/deploy-pages@v5

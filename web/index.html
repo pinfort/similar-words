@@ -12,7 +12,9 @@
       <div class="dads-heading" data-size="32">
         <h1 class="dads-heading__heading">関連語スコア</h1>
       </div>
-      <p class="lead">言葉を入力すると、関係する言葉をスコアの高い順に表示します。</p>
+      <p class="lead">
+        言葉を入力すると、関係する言葉をスコアの高い順に表示します。最初の検索では、約35MBのデータを読み込みます。
+      </p>
 
       <form id="form" role="search" novalidate>
         <div class="dads-search-box" data-size="lg">
@@ -32,6 +34,24 @@
 
       <p id="status" class="status" role="status"></p>
 
+      <div
+        id="loading"
+        class="dads-progress-indicator"
+        data-type="stacked"
+        role="progressbar"
+        aria-label="検索用データの読み込み"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        hidden
+      >
+        <svg class="dads-progress-indicator__linear" width="240" height="4" viewBox="0 0 240 4" stroke="currentcolor" fill="none" aria-hidden="true">
+          <line class="dads-progress-indicator__track" x1="0" y1="2" x2="240" y2="2" stroke-width="4"></line>
+          <line class="dads-progress-indicator__bar" x1="0" y1="2" x2="240" y2="2" stroke-width="4" pathLength="100"></line>
+          <line class="dads-progress-indicator__border" x1="0" y1="3.5" x2="240" y2="3.5" stroke-width="1"></line>
+        </svg>
+        <span>検索用データを読み込んでいます <span id="percentage"></span></span>
+      </div>
+
       <div id="notice" role="alert"></div>
       <template id="failure">
         <div class="dads-notification-banner" data-style="standard" data-type="error">
@@ -43,7 +63,7 @@
             <span class="dads-notification-banner__heading-text">検索できませんでした</span>
           </h2>
           <div class="dads-notification-banner__body">
-            <p>サーバーが起動しているか確認し、もう一度検索してください。</p>
+            <p>データを読み込めませんでした。通信の状態を確認し、もう一度検索してください。</p>
           </div>
         </div>
       </template>
@@ -85,5 +105,13 @@
         </div>
       </div>
     </main>
+    <footer>
+      <p>
+        スコアは公開モデル
+        <a href="https://huggingface.co/sbintuitions/sarashina2.2-0.5b">sarashina2.2-0.5b</a>
+        から計算しています。ライセンス:
+        <a href="./data/LICENSE.txt">モデル</a>、<a href="./licenses.txt">画面の部品と書体</a>
+      </p>
+    </footer>
   </body>
 </html>
